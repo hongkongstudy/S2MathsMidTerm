@@ -125,16 +125,20 @@
       background: #FFFFFF;
       border: 1.5px solid #EFE0CC;
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 14px 18px;
       overflow-x: auto;
     }
 
-    .pdf-orig-img {
+    .math-content img.pdf-orig-img {
       display: block;
       max-width: 100%;
       width: auto;
       height: auto;
       margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
       image-rendering: -webkit-optimize-contrast;
     }
 
@@ -149,7 +153,7 @@
 
     .math-content img.question-figure,
     .math-content img.solution-figure,
-    .math-content img:not(.math-eq) {
+    .math-content img:not(.math-eq):not(.pdf-orig-img) {
       display: block;
       max-width: min(100%, 540px);
       height: auto;
@@ -862,7 +866,24 @@
       return null;
     }
 
+    function applyUniformPdfScale(img) {
+      if (!img || !img.classList || !img.classList.contains('pdf-orig-img')) return;
+      if (img.naturalWidth > 0) {
+        // All PDF crops are rendered at identical 144 DPI (2x); 0.78x gives uniform ~117% print size on screen
+        img.style.width = Math.round(img.naturalWidth * 0.78) + 'px';
+      }
+    }
+
+    document.addEventListener('load', (e) => {
+      if (e.target && e.target.tagName === 'IMG' && e.target.classList.contains('pdf-orig-img')) {
+        applyUniformPdfScale(e.target);
+      }
+    }, true);
+
     async function hydrateZipImagesInContainer(container) {
+      container.querySelectorAll('img.pdf-orig-img').forEach(img => {
+        if (img.complete && img.naturalWidth > 0) applyUniformPdfScale(img);
+      });
       if (!state.zipInstances || state.zipInstances.length === 0) return;
       const imgs = container.querySelectorAll('img[data-zip-src]');
       const tasks = [];
