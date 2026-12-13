@@ -1455,15 +1455,16 @@
       for (let i = 0; i < blobs.length; i++) {
         if (onProgress) onProgress(Math.round(((i + 0.3) / blobs.length) * 100), `正在解析第 ${i + 1} / ${blobs.length} 份題庫...`);
         const zip = await JSZip.loadAsync(blobs[i]);
+        loadedZips.push(zip);
         const qbFile = zip.file('question_bank.json') || zip.file(/question_bank\.json$/)[0];
-        if (!qbFile) continue;
-        const parsed = JSON.parse(await qbFile.async('string'));
-        if (parsed.questions && Array.isArray(parsed.questions)) {
-          loadedZips.push(zip);
-          for (const q of parsed.questions) {
-            if (!seenIds.has(q.id)) {
-              seenIds.add(q.id);
-              mergedQuestions.push(q);
+        if (qbFile) {
+          const parsed = JSON.parse(await qbFile.async('string'));
+          if (parsed.questions && Array.isArray(parsed.questions)) {
+            for (const q of parsed.questions) {
+              if (!seenIds.has(q.id)) {
+                seenIds.add(q.id);
+                mergedQuestions.push(q);
+              }
             }
           }
         }
@@ -1519,10 +1520,10 @@
 
         for (let i = 0; i < partNames.length; i++) {
           const fname = partNames[i];
-          const url = new URL(fname, baseHref).href;
+          const url = new URL(fname + '?v=20261213orig', baseHref).href;
           let resp = null;
           try {
-            resp = await fetch(url, { cache: 'default' });
+            resp = await fetch(url, { cache: 'no-cache' });
           } catch (e) {
             resp = null;
           }
@@ -1536,27 +1537,30 @@
 
           const buf = await resp.arrayBuffer();
           const zip = await JSZip.loadAsync(buf);
+          loadedZips.push(zip);
+          loadedParts++;
+          state.zipInstances = loadedZips.slice();
           const qbFile = zip.file('question_bank.json') || zip.file(/question_bank\.json$/)[0];
           if (qbFile) {
             const parsed = JSON.parse(await qbFile.async('string'));
             if (parsed.questions && Array.isArray(parsed.questions)) {
-              loadedZips.push(zip);
-              loadedParts++;
               for (const q of parsed.questions) {
                 if (!seenIds.has(q.id)) {
                   seenIds.add(q.id);
                   mergedQuestions.push(q);
                 }
               }
-              // Incrementally update app as each part arrives!
-              state.zipInstances = loadedZips.slice();
               state.sourceMode = 'zip';
               state.allQuestions = mergedQuestions.slice();
               badge.textContent = `🌟 完整題庫 ${mergedQuestions.length.toLocaleString()} 題`;
               renderFilters();
-              if (loadedParts === 1) drawQuiz(true);
             }
           }
+          // Hydrate any visible images unlocked by this part
+          const quizCont = document.getElementById('quiz-list-container');
+          if (quizCont) hydrateZipImagesInContainer(quizCont);
+          const mistCont = document.getElementById('mistakes-list-container');
+          if (mistCont) hydrateZipImagesInContainer(mistCont);
           barEl.style.width = `${Math.round(((i + 1) / partNames.length) * 100)}%`;
         }
 
